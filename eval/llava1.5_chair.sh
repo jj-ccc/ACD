@@ -3,7 +3,7 @@ export CUDA_VISIBLE_DEVICES=0
 MODEL_PATH="./checkpoints/llava-v1.5-7b"
 QUESTION_FILE="./CHAIR-eval/data/chair-500.jsonl"
 IMAGE_FOLDER="./CHAIR-eval/data/image"
-OUTPUT_FILE="./inference_chair/res_chair_vcd.jsonl"
+OUTPUT_FILE="./inference_chair_cs/res_chair_vcd.jsonl"
 
 cd_alpha=${5:-1}
 cd_beta=${6:-0.2}

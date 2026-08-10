@@ -132,7 +132,78 @@ class AttnAdapter(LlamaAttention):
             attn_weights = None
 
         return attn_output, attn_weights, past_key_value
-
+    def _apply_voxel_adaptive_acd2(self, clean_attn, noisy_attn):
+        """
+        Apply voxel-based adaptive ACD method with different preprocessing strategies:
+        - Different methods preprocess clean/noisy attention differently
+        - Then apply voxel-wise adaptive subtraction:
+        * If clean_attention - noisy_attention > 0 at a position: alpha = 0 (no subtraction)
+        * If clean_attention - noisy_attention <= 0 at a position: alpha = CD_ALPHA
+        
+        This preserves positions where clean attention is naturally higher than noisy attention,
+        and only applies contrastive distillation where noise might be beneficial.
+        """
+        global CD_ALPHA, ACD_METHOD
+        
+        # Step 1: Preprocess clean and noisy attention based on method
+        if ACD_METHOD == "adaptive":
+            # Method 1: Adaptive scaling based on magnitude statistics (preprocessing)
+            clean_mean = torch.mean(clean_attn, dim=-1, keepdim=True)
+            clean_std = torch.std(clean_attn, dim=-1, keepdim=True)
+            noisy_mean = torch.mean(noisy_attn, dim=-1, keepdim=True)
+            noisy_std = torch.std(noisy_attn, dim=-1, keepdim=True)
+            
+            # Normalize both to have similar scales
+            clean_processed = (clean_attn - clean_mean) / (clean_std + 1e-8)
+            noisy_processed = (noisy_attn - noisy_mean) / (noisy_std + 1e-8)
+            
+            # Store normalization parameters for denormalization later
+            norm_mean = clean_mean
+            norm_std = clean_std
+            
+        elif ACD_METHOD == "temperature_scaled":
+            # Method 2: Temperature-scaled preprocessing
+            temperature = 0.5  # Lower temperature for sharper distributions
+            clean_processed = clean_attn / temperature
+            noisy_processed = noisy_attn / temperature
+            
+            # Store temperature for scaling back later
+            scale_factor = temperature
+            
+        else:  # "logit_subtract" or "voxel_adaptive" or default
+            # Method 3: No preprocessing, use original values
+            clean_processed = clean_attn
+            noisy_processed = noisy_attn
+        
+        # Step 2: Compute the difference between preprocessed clean and noisy attention
+        attn_diff = clean_processed - noisy_processed  # Shape: [bsz, num_heads, q_len, kv_seq_len]
+        
+        # Step 3: Create adaptive alpha mask based on voxel-wise differences
+        # Where attn_diff > 0: alpha = 0 (clean attention is already higher)
+        # Where attn_diff <= 0: alpha = CD_ALPHA (apply subtraction)
+        adaptive_alpha = torch.where(
+            attn_diff > 0,
+            torch.zeros_like(attn_diff),  # alpha = 0
+            torch.full_like(attn_diff, CD_ALPHA)  # alpha = CD_ALPHA
+        )
+        
+        # Step 4: Apply voxel-wise adaptive contrastive distillation on preprocessed values
+        result_processed = clean_processed - adaptive_alpha * noisy_processed
+        
+        # Step 5: Post-process (denormalize/descale) based on method
+        if ACD_METHOD == "adaptive":
+            # Denormalize back to original scale
+            result_attn = result_processed * norm_std + norm_mean
+            
+        elif ACD_METHOD == "temperature_scaled":
+            # Scale back from temperature
+            result_attn = result_processed * scale_factor
+            
+        else:  # "logit_subtract" or "voxel_adaptive" or default
+            # No post-processing needed
+            result_attn = result_processed
+        
+        return result_attn
     def _apply_voxel_adaptive_acd(self, clean_attn, noisy_attn):
         """
         Apply voxel-based adaptive ACD method:

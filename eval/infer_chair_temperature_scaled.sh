@@ -1,14 +1,14 @@
 #!/bin/bash
 
 export CUDA_VISIBLE_DEVICES=2
-
-conda activate acd
+source ~/anaconda3/etc/profile.d/conda.sh
+conda activate clearsight
 
 
 MODEL_PATH="./checkpoints/llava-v1.5-7b"
 QUESTION_FILE="./CHAIR-eval/data/chair-500.jsonl"
 IMAGE_FOLDER="./CHAIR-eval/data//image"
-OUTPUT_FILE="./inference_chairres_chair_acd.jsonl"
+OUTPUT_FILE="./inference_chair_cs/res_chair_acd.jsonl"
 
 
 CD_ALPHA=0.15
@@ -35,6 +35,7 @@ python ./visaug/inference_chair/infer_model_vqa_chair.py \
     --num_beams $NUM_BEAMS \
     --num-chunks 1 \
     --chunk-idx 0 \
+    --use_cd \
     --acd_method $ACD_METHOD \
     --cd_alpha $CD_ALPHA \
     --cd_beta 0.1 \

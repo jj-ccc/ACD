@@ -2,6 +2,14 @@
 
 This work presents a novel implementation of Attention Contrastive Decoding (ACD), designed to mitigate hallucination phenomena in vision-language models. Our approach circumvents the coherence degradation often associated with contrastive mechanisms operating in the logits space, while simultaneously addressing the diversity constraints imposed by conventional penalty-based Contrastive Decoding (CD) methods. The proposed technique effectively balances factual accuracy and generative flexibility, thus enhancing the reliability of multimodal systems without compromising their expressive capabilities.
 
+## Poster
+
+<p align="center">
+  <img src="assets/poster.jpg" alt="ACD project poster" width="100%">
+</p>
+
+[Download the original poster PDF](pptTemplate.pdf)
+
 ## Project Structure
 
 ```
@@ -96,5 +104,4 @@ bash llava1.5_chair.sh
 cd CHAIR-eval
 bash eval.sh
 ```
-
 
