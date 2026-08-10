@@ -104,4 +104,3 @@ bash llava1.5_chair.sh
 cd CHAIR-eval
 bash eval.sh
 ```
-
